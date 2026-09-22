@@ -1,0 +1,5 @@
+{
+  "name": "remarks",
+  "description": "Read and resolve the review remarks held in .remarks/ through the remarks CLI.",
+  "version": "0.1.0"
+}
