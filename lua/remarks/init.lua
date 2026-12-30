@@ -82,16 +82,29 @@ function M.add(first_line, last_line)
   local lines = vim.api.nvim_buf_get_lines(buffer, 0, -1, false)
   local range = first_line == last_line and tostring(first_line) or ("%d-%d"):format(first_line, last_line)
 
-  author.open(("Remark %s:%s"):format(vim.fs.basename(relative_file), range), function(comment)
-    store.add(root, {
-      file = relative_file,
-      line = first_line,
-      end_line = last_line,
+  local title = ("Remark %s:%s"):format(vim.fs.basename(relative_file), range)
+
+  local function save(comment)
+    local saved, problem = pcall(store.add, root, {
+      author = config.author(root),
+      model = "human",
       comment = comment,
-      snapshot = vim.list_slice(lines, first_line, last_line),
+      about = {
+        type = "code",
+        file = relative_file,
+        line = first_line,
+        end_line = last_line,
+        snapshot = vim.list_slice(lines, first_line, last_line),
+      },
     })
+    if not saved then
+      vim.notify(problem, vim.log.levels.ERROR, { title = "Remark" })
+      return author.open(title, save, comment)
+    end
     M.refresh(buffer)
-  end)
+  end
+
+  author.open(title, save)
 end
 
 local function remarks_at_cursor(buffer, root, relative_file)
@@ -101,7 +114,7 @@ local function remarks_at_cursor(buffer, root, relative_file)
   local found = {}
   for _, remark in ipairs(store.read(root, relative_file)) do
     local line = store.locate(remark, lines)
-    if cursor >= line and cursor <= line + (remark.end_line - remark.line) then
+    if cursor >= line and cursor <= line + (remark.about.end_line - remark.about.line) then
       table.insert(found, remark)
     end
   end
@@ -126,6 +139,13 @@ function M.delete()
   M.refresh(buffer)
 end
 
+-- The only remarks an editor can show, and so the only ones it lists or deletes.
+local function code_remarks(root)
+  return vim.tbl_filter(function(remark)
+    return remark.about.type == "code"
+  end, store.all(root))
+end
+
 -- Clearing the lot is the ordinary end of a review, so it takes no argument. It also cannot be
 -- undone, which is why it asks — nothing removed from this side is archived.
 function M.clear()
@@ -134,7 +154,8 @@ function M.clear()
     return
   end
 
-  local outstanding = #store.all(root)
+  local remarks = code_remarks(root)
+  local outstanding = #remarks
   if outstanding == 0 then
     return vim.notify("No remarks to clear", vim.log.levels.INFO, { title = "Remark" })
   end
@@ -144,7 +165,9 @@ function M.clear()
     return
   end
 
-  store.clear(root)
+  for _, remark in ipairs(remarks) do
+    store.clear(root, remark.about.file)
+  end
   M.refresh_all()
   vim.notify(("Cleared %d remark%s"):format(outstanding, outstanding == 1 and "" or "s"), vim.log.levels.INFO,
     { title = "Remark" })
@@ -159,11 +182,11 @@ function M.quickfix()
   end
 
   local items = {}
-  for _, remark in ipairs(store.all(root)) do
+  for _, remark in ipairs(code_remarks(root)) do
     local first = vim.split(remark.comment, "\n", { plain = true })[1]
     table.insert(items, {
-      filename = root .. "/" .. remark.file,
-      lnum = remark.line,
+      filename = root .. "/" .. remark.about.file,
+      lnum = remark.about.line,
       text = first,
     })
   end

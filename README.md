@@ -88,10 +88,11 @@ while you are looking at it.
 
 There is almost none, on purpose. Where remarks live, what the commands are called and how a remark
 reads back are the protocol, not preferences — the two things a colourscheme and a screen size can
-legitimately disagree about are these:
+legitimately disagree about, and who is writing, are these:
 
 ```lua
 opts = {
+  author = "robin", -- defaults to the first word of git's user.name, in lower case
   signs = {
     located = "🤔",
     uncertain = "❓",
@@ -112,9 +113,15 @@ so your colourscheme takes them over without the plugin knowing about your palet
 ```bash
 remarks list                               # the outstanding review
 remarks show <id>                          # one remark in full
-remarks resolve <id>                       # addressed — take it away
+remarks resolve <id> --with changed "…"    # changed, answered, declined or stale — take it away
 remarks add src/invoice.ts:84-91 "…"       # agents can remark back
+remarks add --about pr --number 12 "…"     # or on a pull request, a commit or a project
+remarks archived --since 2026-09-01        # what has been resolved
 ```
+
+A remark says who made it: you, from the editor; an agent, from the command line; or an agent
+recording what you said in conversation, with `--author robin --model human`. `add` refuses text that
+looks like a credential.
 
 `--json` on `list` and `show` adds `current_line` and `located`, so an agent working from stale
 coordinates has to ignore the answer rather than merely fail to ask.
@@ -128,17 +135,23 @@ Every remark an agent resolves is kept — appended to a monthly JSONL outside e
 before it goes. A remark you delete yourself you are taking back, and taking something back leaves
 no trace.
 
-So the file fills with only the notes that were *answered*: the objection and the code that
-provoked it, side by side, a few hundred times over, across everything you have worked on.
+So the file fills with only the notes that were *answered*: the objection, the code that provoked it
+and how it was resolved, side by side, a few hundred times over, across everything you have worked on.
 
-A year of review is one `cat`. And what the two of you kept coming back to — the thing you said
-eleven times in eleven repositories — is a truer account of how you want code written than any
-style guide you would sit down and author.
+A year of review is one `remarks archived`. And what the two of you kept coming back to — the thing
+you said eleven times in eleven repositories — is a truer account of how you want code written than
+any style guide you would sit down and author.
 
-[`skills/remarks-retro`](skills/remarks-retro/SKILL.md) reads that archive back: cluster the
-recurring objections, carry the evidence, and fold what keeps being said into `CLAUDE.md` and the
-house standards — so the review that shaped one branch starts shaping the next one before it is
-written.
+[`skills/remarks-retro`](skills/remarks-retro/SKILL.md) reads that archive back: group what
+keeps being said, find why it still has to be, and make the smallest change that would stop it — so the
+review that shaped one branch starts shaping the next one before it is written.
+
+Remarks from before they had an author are still read. To rewrite them in the present shape, keeping
+each original beside its rewrite:
+
+```bash
+nvim --clean -l scripts/migrate_to_about.lua <directories with .remarks/ folders>
+```
 
 ## 🧪 Tests
 

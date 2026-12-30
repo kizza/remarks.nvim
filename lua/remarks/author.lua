@@ -22,13 +22,14 @@ local function compose(window, on_accept)
 end
 
 -- `<CR>` means newline in insert mode and accept in normal mode, so prose and one-liners want the
--- same key and neither needs explaining.
-function M.open(title, on_accept)
+-- same key and neither needs explaining. `text` is what the box opens with, for a remark that could not
+-- be saved the first time.
+function M.open(title, on_accept, text)
   local snacks_module = snacks()
   if not snacks_module then
-    return vim.ui.input({ prompt = title .. ": " }, function(text)
-      if text and vim.trim(text) ~= "" then
-        on_accept(vim.trim(text))
+    return vim.ui.input({ prompt = title .. ": ", default = text }, function(typed)
+      if typed and vim.trim(typed) ~= "" then
+        on_accept(vim.trim(typed))
       end
     end)
   end
@@ -67,7 +68,12 @@ function M.open(title, on_accept)
     },
   })
 
-  vim.cmd.startinsert()
+  if text then
+    local lines = vim.split(text, "\n", { plain = true })
+    vim.api.nvim_buf_set_lines(window.buf, 0, -1, false, lines)
+    vim.api.nvim_win_set_cursor(window.win, { #lines, 0 })
+  end
+  vim.cmd("startinsert!") -- after the last character
   return window
 end
 

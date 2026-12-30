@@ -91,7 +91,7 @@ function M.draw(buffer, remarks)
 
   for _, remark in ipairs(remarks) do
     local line, located = store.locate(remark, lines)
-    local span = remark.end_line - remark.line
+    local span = remark.about.end_line - remark.about.line
     local last = math.min(line + span, #lines)
     local indent = (lines[line] or ""):match("^%s*") or ""
 
